@@ -15,6 +15,7 @@ import { resolvePublicFileUrl } from "./avatar-url";
 import { useFeatureEnabled } from "../config";
 import { PLUGINS_V1_FLAG } from "../feature-flags";
 import { pluginInstallationsOptions } from "../plugins";
+import { getGravatarUrl } from "../gravatar";
 
 // Stable empties for the still-loading directory queries. A fresh `= []`
 // default allocates a new array on every render while `data` is undefined,
@@ -150,7 +151,10 @@ export function useActorName() {
   );
 
   const getActorAvatarUrl = useCallback((type: string, id: string): string | null => {
-    if (type === "member") return resolvePublicFileUrl(members.find((m) => m.user_id === id)?.avatar_url);
+    if (type === "member") {
+      const m = members.find((m) => m.user_id === id);
+      return resolvePublicFileUrl(m?.avatar_url) ?? (m?.email ? getGravatarUrl(m.email) : null);
+    }
     if (type === "agent") return resolvePublicFileUrl(namedAgents.find((a) => a.id === id)?.avatar_url);
     if (type === "squad") return resolvePublicFileUrl(squads.find((s) => s.id === id)?.avatar_url);
     return null;
