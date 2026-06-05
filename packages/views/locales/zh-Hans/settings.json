@@ -1117,6 +1117,10 @@
     "deleting": "删除中..."
   },
   "labs": {
+    "experiments_title": "实验功能",
+    "experiments_description": "在正式发布前试用新功能。这些设置是实验性的，可能会发生变化。",
+    "gravatar_title": "Gravatar 支持",
+    "gravatar_description": "为没有自定义头像的用户显示 Gravatar 图片。使用其邮箱地址的 SHA-256 哈希值。",
     "toast_failed": "更新设置失败"
   },
   "github": {
