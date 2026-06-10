@@ -17,6 +17,19 @@ export function isSelfHealingRuntime(runtime: AgentRuntime): boolean {
 
 // Formatting helpers
 
+// Human-readable countdown until a hold expires ("in 5h 23m", "in 12m", "soon").
+// Returns null when holdUntil is null/undefined so callers can gate on truthiness.
+export function formatHoldUntil(holdUntil: string | null | undefined): string | null {
+  if (!holdUntil) return null;
+  const diffMs = new Date(holdUntil).getTime() - Date.now();
+  if (diffMs <= 0) return "soon";
+  const minutes = Math.ceil(diffMs / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours > 0) return mins > 0 ? `in ${hours}h ${mins}m` : `in ${hours}h`;
+  return `in ${minutes}m`;
+}
+
 // Turns the back-end's `device_info` string ("MacBook-Pro · darwin-amd64",
 // "some-host · linux-amd64") into something humans recognise. We don't have
 // hardware model or geo data on the wire today, so we settle for an OS-aware
