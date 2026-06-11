@@ -1473,7 +1473,11 @@ WHERE id = (
           SELECT 1 FROM agent_runtime ar
           WHERE ar.id = atq.runtime_id
             AND ar.hold_until IS NOT NULL
-            AND ar.hold_until > now()
+            -- Stay blocked for a 300s margin past hold_until: the provider
+            -- quota is often not released on the very first run after the
+            -- stated reset, so we hold dispatch a little longer to absorb
+            -- clock skew. Must match ClearExpiredHolds and runtimeOnHold.
+            AND ar.hold_until > now() - make_interval(secs => 300)
       )
       AND NOT EXISTS (
           SELECT 1 FROM agent_task_queue active
