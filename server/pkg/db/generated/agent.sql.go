@@ -2041,11 +2041,12 @@ WHERE id = (
           SELECT 1 FROM agent_runtime ar
           WHERE ar.id = atq.runtime_id
             AND ar.hold_until IS NOT NULL
-            -- Stay blocked for a 300s margin past hold_until: the provider
+            -- Stay blocked for the release margin past hold_until: the provider
             -- quota is often not released on the very first run after the
-            -- stated reset, so we hold dispatch a little longer to absorb
-            -- clock skew. Must match ClearExpiredHolds and runtimeOnHold.
-            AND ar.hold_until > now() - make_interval(secs => 300)
+            -- stated reset, so we hold dispatch a little longer to absorb clock
+            -- skew. The margin comes from the single holdExpiryMargin source in
+            -- Go, shared with ClearExpiredHolds and runtimeOnHold.
+            AND ar.hold_until > now() - make_interval(secs => $4::double precision)
       )
       AND NOT EXISTS (
           SELECT 1 FROM agent_task_queue active
@@ -2091,9 +2092,10 @@ RETURNING id, agent_id, issue_id, status, priority, dispatched_at, started_at, c
 `
 
 type ClaimAgentTaskParams struct {
-	PrepareLeaseSecs float64     `json:"prepare_lease_secs"`
-	AgentID          pgtype.UUID `json:"agent_id"`
-	RuntimeID        pgtype.UUID `json:"runtime_id"`
+	PrepareLeaseSecs        float64     `json:"prepare_lease_secs"`
+	AgentID                 pgtype.UUID `json:"agent_id"`
+	RuntimeID               pgtype.UUID `json:"runtime_id"`
+	HoldExpiryMarginSeconds float64     `json:"hold_expiry_margin_seconds"`
 }
 
 // Claims the next queued task for an agent on one healthy runtime, enforcing
@@ -2108,7 +2110,12 @@ type ClaimAgentTaskParams struct {
 // otherwise a user mashing the create button could fire concurrent quick-creates
 // whose completion lookup would race over "most recent issue by this agent".
 func (q *Queries) ClaimAgentTask(ctx context.Context, arg ClaimAgentTaskParams) (AgentTaskQueue, error) {
-	row := q.db.QueryRow(ctx, claimAgentTask, arg.PrepareLeaseSecs, arg.AgentID, arg.RuntimeID)
+	row := q.db.QueryRow(ctx, claimAgentTask,
+		arg.PrepareLeaseSecs,
+		arg.AgentID,
+		arg.RuntimeID,
+		arg.HoldExpiryMarginSeconds,
+	)
 	var i AgentTaskQueue
 	err := row.Scan(
 		&i.ID,
