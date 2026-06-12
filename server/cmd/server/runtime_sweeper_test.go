@@ -1661,27 +1661,3 @@ func TestSweepExpiredHoldsRespectsReleaseMargin(t *testing.T) {
 		t.Fatal("hold within the 300s release margin must not be cleared by sweepExpiredHolds")
 	}
 }
-
-// parseUUIDBytes converts a UUID string to the 16-byte array used by pgtype.UUID.
-func parseUUIDBytes(s string) [16]byte {
-	s = strings.ReplaceAll(s, "-", "")
-	var b [16]byte
-	for i := 0; i < 16; i++ {
-		hi := unhex(s[i*2])
-		lo := unhex(s[i*2+1])
-		b[i] = hi<<4 | lo
-	}
-	return b
-}
-
-func unhex(c byte) byte {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0'
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10
-	case c >= 'A' && c <= 'F':
-		return c - 'A' + 10
-	}
-	return 0
-}
