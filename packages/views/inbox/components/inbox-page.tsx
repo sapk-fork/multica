@@ -32,8 +32,14 @@ import {
   deduplicateArchivedInboxItems,
   findSnoozedInboxIssue,
   isInboxRowKnownRead,
+  sortInboxItems,
   useInboxUnreadCount,
 } from "@multica/core/inbox/queries";
+import {
+  useInboxSortStore,
+  type InboxSortField,
+  type InboxSortDirection,
+} from "@multica/core/inbox/store";
 import {
   useMarkInboxRead,
   useMarkInboxUnread,
@@ -81,6 +87,7 @@ import {
   ListChecks,
   AlarmClock,
   Hourglass,
+  ArrowUpDown,
 } from "@multica/ui/icons";
 import type { InboxItem, TimelineEntry } from "@multica/core/types";
 import { Button } from "@multica/ui/components/ui/button";
@@ -99,6 +106,11 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@multica/ui/components/ui/dropdown-menu";
 import { cn } from "@multica/ui/lib/utils";
@@ -250,7 +262,16 @@ export function InboxPage() {
   // The live list never loaded (a refresh that fails keeps the loaded one).
   // An empty list is not an empty Inbox then.
   const liveFailed = !isArchivedView && inboxListLoad(inboxQuery) === "failed";
-  const items = useMemo(() => deduplicateInboxItems(rawItems), [rawItems]);
+  // Sort preference (persisted, workspace-aware). Select primitives
+  // individually so each selector returns a stable reference.
+  const sortField = useInboxSortStore((s) => s.sortField);
+  const sortDirection = useInboxSortStore((s) => s.sortDirection);
+  const setSortField = useInboxSortStore((s) => s.setSortField);
+  const setSortDirection = useInboxSortStore((s) => s.setSortDirection);
+  const items = useMemo(
+    () => sortInboxItems(deduplicateInboxItems(rawItems), sortField, sortDirection),
+    [rawItems, sortField, sortDirection],
+  );
   // The filters read every notification of an issue, not just its newest.
   const activeRows = useMemo(() => rawItems.filter((item) => !item.archived), [rawItems]);
   const archived = useArchivedInboxRows(wsId, isArchivedView);
@@ -1411,6 +1432,41 @@ export function InboxPage() {
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger data-slot="inbox-menu-sort">
+              <ArrowUpDown className="h-4 w-4" />
+              {t(($) => $.sort.sort_by)}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-auto">
+              <DropdownMenuRadioGroup
+                value={sortField}
+                onValueChange={(value) => setSortField(value as InboxSortField)}
+              >
+                <DropdownMenuRadioItem value="date">
+                  {t(($) => $.sort.date)}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="priority">
+                  {t(($) => $.sort.priority)}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="unread">
+                  {t(($) => $.sort.unread)}
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup
+                value={sortDirection}
+                onValueChange={(value) => setSortDirection(value as InboxSortDirection)}
+              >
+                <DropdownMenuRadioItem value="desc">
+                  {t(($) => $.sort.desc)}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="asc">
+                  {t(($) => $.sort.asc)}
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={handleMarkAllRead}>
             <CheckCheck className="h-4 w-4" />
             {t(($) => $.menu.mark_all_read)}
