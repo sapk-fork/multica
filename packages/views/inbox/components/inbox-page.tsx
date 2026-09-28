@@ -38,7 +38,6 @@ import {
 import {
   useInboxSortStore,
   type InboxSortField,
-  type InboxSortDirection,
 } from "@multica/core/inbox/store";
 import {
   useMarkInboxRead,
@@ -87,6 +86,8 @@ import {
   ListChecks,
   AlarmClock,
   Hourglass,
+  ArrowUp,
+  ArrowDown,
   ArrowUpDown,
 } from "@multica/ui/icons";
 import type { InboxItem, TimelineEntry } from "@multica/core/types";
@@ -267,10 +268,29 @@ export function InboxPage() {
   const sortField = useInboxSortStore((s) => s.sortField);
   const sortDirection = useInboxSortStore((s) => s.sortDirection);
   const setSortField = useInboxSortStore((s) => s.setSortField);
-  const setSortDirection = useInboxSortStore((s) => s.setSortDirection);
+  const toggleSort = useInboxSortStore((s) => s.toggleSort);
+  // The paginated endpoint guarantees the projection, including on empty pages.
+  const priorityFilterSupport = isArchivedView ? "supported" : inboxPriorityFilterSupport(rawItems);
+  const prioritySortingSupported = priorityFilterSupport === "supported";
+  // A legacy backend omits issue_priority from every row, which would score them
+  // all equal and leave the list date-ordered while the menu claimed Priority.
+  // Reuse the filter's capability probe rather than a second signal: keep the
+  // stored preference but apply date until the projection is proven, the way
+  // effectiveInboxFilters holds a stale priority filter dormant.
+  const effectiveSortField: InboxSortField =
+    sortField === "priority" && !prioritySortingSupported ? "date" : sortField;
+
+  // Main-view only, guarded here rather than at the control: the archived list
+  // is cursor-paginated, so ordering it client-side would rank the pages loaded
+  // so far and read as a sorted list while leaving the rest out of order. The
+  // live rows stay available (unsorted) on the archived tab, where the tab
+  // badges still count them.
   const items = useMemo(
-    () => sortInboxItems(deduplicateInboxItems(rawItems), sortField, sortDirection),
-    [rawItems, sortField, sortDirection],
+    () =>
+      isArchivedView
+        ? deduplicateInboxItems(rawItems)
+        : sortInboxItems(deduplicateInboxItems(rawItems), effectiveSortField, sortDirection),
+    [isArchivedView, rawItems, effectiveSortField, sortDirection],
   );
   // The filters read every notification of an issue, not just its newest.
   const activeRows = useMemo(() => rawItems.filter((item) => !item.archived), [rawItems]);
@@ -304,9 +324,6 @@ export function InboxPage() {
     enabled: v1Enabled && !isGuest && !!wsId,
   });
   const viewItems = isArchivedView ? archivedItems : items;
-  // The paginated endpoint guarantees the priority projection, including on
-  // empty pages.
-  const priorityFilterSupport = isArchivedView ? "supported" : inboxPriorityFilterSupport(rawItems);
   const issueFieldsSupport = isArchivedView ? archiveIssueFields : inboxIssueFieldsSupport(rawItems);
   const activeFilters = useMemo(
     () => effectiveInboxFilters(filters, { priority: priorityFilterSupport, issueFields: issueFieldsSupport }),
@@ -358,10 +375,10 @@ export function InboxPage() {
     [agentFilterIssueIds, pinnedUnreadKey, pinnedAgentKey, presentsV1Item, v1Placement],
   );
   const filterRows = isArchivedView ? archivedItems : activeRows;
-  const filteredItems = useMemo(
-    () => filterInboxItems(filterRows, effectiveFilters, filterContext),
-    [filterRows, effectiveFilters, filterContext],
-  );
+  const filteredItems = useMemo(() => {
+    const rows = filterInboxItems(filterRows, effectiveFilters, filterContext);
+    return isArchivedView ? rows : sortInboxItems(rows, effectiveSortField, sortDirection);
+  }, [filterRows, effectiveFilters, filterContext, isArchivedView, effectiveSortField, sortDirection]);
   const hasActiveFilters = inboxFilterCount(effectiveFilters) > 0;
   const selectedOnPage = viewItems.find((i) => (i.issue_id ?? i.id) === selectedKey);
   // A deep link can point beyond every loaded page. Resolve its group directly
@@ -1433,37 +1450,45 @@ export function InboxPage() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-slot="inbox-menu-sort">
+            <DropdownMenuSubTrigger data-testid="inbox-sort-trigger">
               <ArrowUpDown className="h-4 w-4" />
               {t(($) => $.sort.sort_by)}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-auto">
               <DropdownMenuRadioGroup
-                value={sortField}
+                value={effectiveSortField}
                 onValueChange={(value) => setSortField(value as InboxSortField)}
               >
                 <DropdownMenuRadioItem value="date">
                   {t(($) => $.sort.date)}
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="priority">
-                  {t(($) => $.sort.priority)}
-                </DropdownMenuRadioItem>
+                {/* Absent on a backend that predates the projection: offering
+                    it would check a sort that cannot order anything. */}
+                {prioritySortingSupported ? (
+                  <DropdownMenuRadioItem value="priority">
+                    {t(($) => $.sort.priority)}
+                  </DropdownMenuRadioItem>
+                ) : null}
                 <DropdownMenuRadioItem value="unread">
                   {t(($) => $.sort.unread)}
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuRadioGroup
-                value={sortDirection}
-                onValueChange={(value) => setSortDirection(value as InboxSortDirection)}
+              {/* One direction item instead of a second radio group: its label
+                  names the direction it switches to, and it is the live caller
+                  for the store's toggleSort. */}
+              <DropdownMenuItem
+                data-testid="inbox-sort-direction"
+                closeOnClick={false}
+                onClick={() => toggleSort(sortField)}
               >
-                <DropdownMenuRadioItem value="desc">
-                  {t(($) => $.sort.desc)}
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="asc">
-                  {t(($) => $.sort.asc)}
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
+                {sortDirection === "asc" ? (
+                  <ArrowDown className="h-4 w-4" />
+                ) : (
+                  <ArrowUp className="h-4 w-4" />
+                )}
+                {sortDirection === "asc" ? t(($) => $.sort.desc) : t(($) => $.sort.asc)}
+              </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />
