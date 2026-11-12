@@ -76,7 +76,8 @@
       "blocked": "被外部依賴阻塞。",
       "done": "已完成。",
       "cancelled": "決定不做。",
-      "backlog_auto_start": "未開始。指派智能體或小隊後會立即開始處理。"
+      "backlog_auto_start": "未開始。指派智能體或小隊後會立即開始處理。",
+      "archived": "歸檔但不刪除。終態 — 行為與「決定不做」相同。"
     },
     "pr_auto_complete_badge": "PR 合併後自動進入",
     "built_in_locked": "內建狀態驅動系統行為，不能編輯或歸檔，但可以調整順序。",
