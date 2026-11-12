@@ -76,7 +76,8 @@
       "blocked": "Detenido por una dependencia externa.",
       "done": "Completado.",
       "cancelled": "Se decidió no hacerlo.",
-      "backlog_auto_start": "Sin iniciar. Asignar un agente o escuadrón inicia el trabajo de inmediato."
+      "backlog_auto_start": "Sin iniciar. Asignar un agente o escuadrón inicia el trabajo de inmediato.",
+      "archived": "Apartado sin eliminar. Terminal — se comporta como cancelado."
     },
     "pr_auto_complete_badge": "Se establece al fusionar los PR",
     "built_in_locked": "Los estados integrados controlan el comportamiento del sistema, así que no se pueden editar ni archivar. Sí puedes reordenarlos.",
