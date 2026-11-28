@@ -153,7 +153,8 @@
     "agent_error": "Agent execution error",
     "codex_semantic_inactivity": "Codex stopped making progress",
     "manual": "Cancelled by user",
-    "user_cancelled": "Cancelled by user"
+    "user_cancelled": "Cancelled by user",
+    "session_limit": "Provider session limit reached"
   },
   "timeline": {
     "steps_count_one": "{{count}} step",
