@@ -7,6 +7,13 @@ export type AgentRuntimeMode = "local" | "cloud";
 
 export type AgentVisibility = "workspace" | "private";
 
+/**
+ * Who can read the inputs and outputs of an agent's tool calls in its run
+ * logs: everyone who can see the run, or only the agent's owner and workspace
+ * owners/admins.
+ */
+export type AgentToolDetailsVisibility = "everyone" | "restricted";
+
 // Agent invocation permissions (MUL-3963)
 //
 // `permission_mode` + `invocation_targets` are the AUTHORITATIVE gate for who
@@ -93,6 +100,10 @@ export interface RuntimeDevice {
    */
   max_concurrent_tasks?: number | null;
   last_seen_at: string | null;
+  /** ISO timestamp when the runtime's hold expires; null when not on hold. Absent on older backends. */
+  hold_until?: string | null;
+  /** Reason for the current hold (e.g. "session_limit"); null when not on hold. Absent on older backends. */
+  hold_reason?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -666,6 +677,12 @@ export interface Agent {
    * field; treat `undefined` as false.
    */
   composio_toolkit_allowlist_redacted?: boolean;
+  /**
+   * Who can read the inputs and outputs of the agent's tool calls in its run
+   * logs. Older backends omit it; anything but "restricted" means everyone
+   * who can see the run.
+   */
+  tool_details_visibility?: AgentToolDetailsVisibility;
   visibility: AgentVisibility;
   /**
    * Authoritative invocation permission mode (MUL-3963). The `visibility`
@@ -851,6 +868,8 @@ export interface UpdateAgentRequest {
   name?: string;
   description?: string;
   instructions?: string;
+  /** Agent owner or workspace owner/admin only. See `Agent.tool_details_visibility`. */
+  tool_details_visibility?: AgentToolDetailsVisibility;
   conversation_starters?: AgentConversationStarter[];
   avatar_url?: string;
   runtime_id?: string;
@@ -1237,6 +1256,49 @@ export interface DashboardAgentRunTime {
   // both are subsets of `task_count` — the succeeded count is the
   // remainder. A stopped run still occupied an agent and still spent
   // tokens, so its seconds belong in `total_seconds`.
+  cancelled_count: number;
+}
+
+// Per-(runtime, provider, model) token totals for the leaderboard's Runtime
+// view. Same cost split as DashboardUsageByAgent, without task_count: run
+// counts come from DashboardRuntimeDuration. The server folds every runtime
+// the viewer cannot read onto runtime_id "__restricted_runtimes__".
+export interface DashboardUsageByRuntime {
+  runtime_id: string;
+  provider: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd_ticks?: number;
+  uncosted_input_tokens?: number;
+  uncosted_output_tokens?: number;
+  uncosted_cache_read_tokens?: number;
+  uncosted_cache_write_tokens?: number;
+}
+
+// Per-runtime terminal-task run-time + counts for the leaderboard's Runtime
+// view. Same semantics as DashboardAgentRunTime, keyed by runtime instead.
+export interface DashboardRuntimeDuration {
+  runtime_id: string;
+  total_seconds: number;
+  task_count: number;
+  metered_task_count?: number;
+  failed_count: number;
+  cancelled_count: number;
+}
+
+// Per-(provider, model) terminal-task run-time + counts for the leaderboard's
+// Model view. `provider` is lowercased by the server, matching
+// DashboardUsageDaily. A task that used several models counts in full on
+// each of them, so these totals can exceed the workspace run time.
+export interface DashboardModelRunTime {
+  provider: string;
+  model: string;
+  total_seconds: number;
+  task_count: number;
+  failed_count: number;
   cancelled_count: number;
 }
 

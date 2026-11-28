@@ -54,6 +54,7 @@ type Agent struct {
 	DisabledRuntimeSkills []byte      `json:"disabled_runtime_skills"`
 	ServiceTier           pgtype.Text `json:"service_tier"`
 	ConversationStarters  []byte      `json:"conversation_starters"`
+	ToolDetailsVisibility string      `json:"tool_details_visibility"`
 }
 
 type AgentApp struct {
@@ -108,6 +109,8 @@ type AgentRuntime struct {
 	OwnerID            pgtype.UUID        `json:"owner_id"`
 	LegacyDaemonID     pgtype.Text        `json:"legacy_daemon_id"`
 	Visibility         string             `json:"visibility"`
+	HoldUntil          pgtype.Timestamptz `json:"hold_until"`
+	HoldReason         pgtype.Text        `json:"hold_reason"`
 	ProfileID          pgtype.UUID        `json:"profile_id"`
 	CustomName         pgtype.Text        `json:"custom_name"`
 	SharedWith         []pgtype.UUID      `json:"shared_with"`

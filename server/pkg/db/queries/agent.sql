@@ -153,9 +153,28 @@ UPDATE agent SET
     service_tier = COALESCE(sqlc.narg('service_tier'), service_tier),
     conversation_starters = COALESCE(sqlc.narg('conversation_starters'), conversation_starters),
     composio_toolkit_allowlist = COALESCE(sqlc.narg('composio_toolkit_allowlist')::text[], composio_toolkit_allowlist),
+    tool_details_visibility = COALESCE(sqlc.narg('tool_details_visibility'), tool_details_visibility),
     updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: GetAgentToolDetailsReaders :one
+-- Who may read the inputs and outputs of the agent's tool calls. Readers is
+-- only filled when the agent restricts them: the agent's owner and the
+-- workspace's owners and admins. Read on every message batch a run reports,
+-- so it is one indexed lookup and costs nothing more for unrestricted agents.
+SELECT
+    a.tool_details_visibility,
+    CASE WHEN a.tool_details_visibility = 'restricted' THEN
+        ARRAY(
+            SELECT m.user_id FROM member m
+            WHERE m.workspace_id = a.workspace_id AND m.role IN ('owner', 'admin')
+            UNION
+            SELECT a.owner_id WHERE a.owner_id IS NOT NULL
+        )
+    ELSE '{}'::uuid[] END::uuid[] AS readers
+FROM agent a
+WHERE a.id = $1;
 
 -- name: ClearAgentComposioToolkitAllowlist :one
 -- Explicit NULL-clear for composio_toolkit_allowlist. The COALESCE-based
@@ -884,6 +903,17 @@ WHERE id = (
             AND r.status = 'online'
             AND COALESCE(r.last_seen_at, r.updated_at) >=
                 now() - make_interval(secs => @runtime_stale_secs::double precision)
+      )
+      AND NOT EXISTS (
+          SELECT 1 FROM agent_runtime ar
+          WHERE ar.id = atq.runtime_id
+            AND ar.hold_until IS NOT NULL
+            -- Stay blocked for the release margin past hold_until: the provider
+            -- quota is often not released on the very first run after the
+            -- stated reset, so we hold dispatch a little longer to absorb clock
+            -- skew. The margin comes from the single holdExpiryMargin source in
+            -- Go, shared with ClearExpiredHolds and runtimeOnHold.
+            AND ar.hold_until > now() - make_interval(secs => @hold_expiry_margin_seconds::double precision)
       )
       AND NOT EXISTS (
           SELECT 1 FROM agent_task_queue active
@@ -2317,6 +2347,11 @@ ORDER BY priority DESC, created_at ASC;
 -- ClaimAgentTask, wasting CPU and a SELECT every poll cycle when the
 -- runtime is busy on a long-running task. Backed by the partial index
 -- idx_agent_task_queue_claim_candidates so the warm path is cheap.
+-- Skips results when the runtime is on hold, including the release margin past
+-- hold_until (see ClearExpiredHolds: the provider quota is often not released
+-- on the first run after the stated reset, so we keep the runtime held a
+-- little longer to absorb clock skew). The margin comes from the single
+-- holdExpiryMargin source in Go, shared with ClearExpiredHolds and ClaimAgentTask.
 SELECT atq.* FROM agent_task_queue atq
 WHERE atq.runtime_id = $1
   AND atq.status = 'queued'
@@ -2332,6 +2367,12 @@ WHERE atq.runtime_id = $1
             r.visibility = 'public'
             OR r.visibility = 'private'
         )
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM agent_runtime ar
+      WHERE ar.id = atq.runtime_id
+        AND ar.hold_until IS NOT NULL
+        AND ar.hold_until > now() - make_interval(secs => @hold_expiry_margin_seconds::double precision)
   )
 ORDER BY atq.priority DESC, atq.created_at ASC;
 
