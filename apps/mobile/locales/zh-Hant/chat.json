@@ -153,7 +153,8 @@
     "agent_error": "AI 代理執行出錯",
     "codex_semantic_inactivity": "Codex 長時間沒有語義進展",
     "manual": "使用者取消",
-    "user_cancelled": "使用者取消"
+    "user_cancelled": "使用者取消",
+    "session_limit": "已達到提供方工作階段上限"
   },
   "timeline": {
     "steps_count_other": "{{count}} 個步驟",
