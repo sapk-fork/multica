@@ -6,7 +6,7 @@
 function createMemoryStorage(): Storage {
   const values = new Map<string, string>();
 
-  return {
+  const storage: Storage = {
     get length() {
       return values.size;
     },
@@ -20,6 +20,22 @@ function createMemoryStorage(): Storage {
       values.set(key, String(value));
     },
   };
+
+  // A real Storage exposes its stored keys, not its methods, as own
+  // enumerable properties, so `Object.keys(localStorage)` lists the items.
+  // The cleanup sweep in `platform/storage` relies on that.
+  return new Proxy(storage, {
+    ownKeys: () => Array.from(values.keys()),
+    getOwnPropertyDescriptor: (_target, key) =>
+      typeof key === "string" && values.has(key)
+        ? {
+            value: values.get(key),
+            writable: true,
+            enumerable: true,
+            configurable: true,
+          }
+        : undefined,
+  });
 }
 
 // Suites on the node environment have no DOM storage to stand in for.
