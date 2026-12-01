@@ -1845,7 +1845,7 @@ func (h *Handler) ResumeRuntime(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !canEditRuntime(member, rt) {
+	if !h.canEditRuntime(r, member, rt) {
 		writeError(w, http.StatusForbidden, "you can only resume your own runtimes")
 		return
 	}
