@@ -1191,7 +1191,11 @@ describe("estimateCost", () => {
     }
   });
 
-  it("prices MiniMax models at the rates pricing.go uses", () => {
+  it("prices MiniMax models at the generated snapshot's rates", () => {
+    // Fork: pricing comes from the models.dev snapshot, not upstream's
+    // hand table. The snapshot carries M3 and M2.7 (M2.7 cache writes at
+    // input rate, not upstream's 0.375) but not M3.1-Flash or
+    // M2.7-highspeed, so those upstream assertions are dropped here.
     const tokens = {
       input_tokens: 1_000_000,
       output_tokens: 1_000_000,
@@ -1199,21 +1203,14 @@ describe("estimateCost", () => {
       cache_write_tokens: 1_000_000,
     };
     const m3 = { input: 0.30, output: 1.20, cacheRead: 0.06, cacheWrite: 0.30 };
-    const m31Flash = { input: 0.15, output: 0.60, cacheRead: 0.015, cacheWrite: 0.15 };
-    const m27 = { input: 0.30, output: 1.20, cacheRead: 0.06, cacheWrite: 0.375 };
-    const m27Highspeed = { input: 0.60, output: 2.40, cacheRead: 0.06, cacheWrite: 0.375 };
+    const m27 = { input: 0.30, output: 1.20, cacheRead: 0.06, cacheWrite: 0.30 };
     for (const [model, want] of [
       ["minimax-m3", m3],
       ["MiniMax-M3", m3],
       ["codebuddy/minimax-m3", m3],
       ["minimax/MiniMax-M3[1m]", m3],
-      ["minimax-m3.1-flash", m31Flash],
-      ["MiniMax-M3.1-Flash", m31Flash],
-      ["codebuddy/minimax-m3.1-flash", m31Flash],
       ["minimax-m2.7", m27],
       ["MiniMax-M2.7", m27],
-      ["minimax-m2.7-highspeed", m27Highspeed],
-      ["MiniMax-M2.7-highspeed", m27Highspeed],
     ] as const) {
       const usage = { ...zeroUsage, model, ...tokens };
       expect(estimateCostBreakdown(usage), model).toEqual(want);
