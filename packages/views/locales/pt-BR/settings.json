@@ -76,7 +76,8 @@
       "blocked": "Parada por uma dependência externa.",
       "done": "Concluída.",
       "cancelled": "Decidido não fazer.",
-      "backlog_auto_start": "Não iniciado. Atribuir um agente ou squad inicia o trabalho imediatamente."
+      "backlog_auto_start": "Não iniciado. Atribuir um agente ou squad inicia o trabalho imediatamente.",
+      "archived": "Deixada de lado sem excluir. Terminal — se comporta como cancelada."
     },
     "pr_auto_complete_badge": "Definido ao mesclar PRs",
     "built_in_locked": "Os status internos controlam o comportamento do sistema, portanto não podem ser editados nem arquivados. Você ainda pode reordená-los.",
