@@ -15,6 +15,8 @@ import { resolvePublicFileUrl } from "./avatar-url";
 import { useFeatureEnabled } from "../config";
 import { PLUGINS_V1_FLAG } from "../feature-flags";
 import { pluginInstallationsOptions } from "../plugins";
+import { resolveAvatarUrl } from "../gravatar";
+import { useGravatarSettings } from "../gravatar/use-gravatar-settings";
 
 // Stable empties for the still-loading directory queries. A fresh `= []`
 // default allocates a new array on every render while `data` is undefined,
@@ -94,6 +96,7 @@ export function buildActorNameResolver(directories: {
 
 export function useActorName() {
   const wsId = useWorkspaceId();
+  const gravatarEnabled = useGravatarSettings().enabled;
   const { data: memberData, isLoading: memberLoading } = useQuery(memberListOptions(wsId));
   const { data: agentData, isLoading: agentLoading } = useQuery(agentListOptions(wsId));
   const { data: agentNameData } = useQuery(agentNameListOptions(wsId));
@@ -150,11 +153,19 @@ export function useActorName() {
   );
 
   const getActorAvatarUrl = useCallback((type: string, id: string): string | null => {
-    if (type === "member") return resolvePublicFileUrl(members.find((m) => m.user_id === id)?.avatar_url);
+    if (type === "member") {
+      const m = members.find((m) => m.user_id === id);
+      return resolveAvatarUrl({
+        avatarUrl: m?.avatar_url,
+        email: m?.email,
+        gravatarEnabled,
+        resolvePublicFileUrl,
+      });
+    }
     if (type === "agent") return resolvePublicFileUrl(namedAgents.find((a) => a.id === id)?.avatar_url);
     if (type === "squad") return resolvePublicFileUrl(squads.find((s) => s.id === id)?.avatar_url);
     return null;
-  }, [namedAgents, members, squads]);
+  }, [namedAgents, members, squads, gravatarEnabled]);
 
   const isActorLoading = useCallback((type: string) => {
     if (type === "member") return memberLoading;
