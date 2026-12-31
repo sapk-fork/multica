@@ -1401,6 +1401,10 @@
     "deleting": "刪除中..."
   },
   "labs": {
+    "experiments_title": "實驗功能",
+    "experiments_description": "在正式發布前試用新功能。這些設定為實驗性質，可能會有所變更。",
+    "gravatar_title": "Gravatar 支援",
+    "gravatar_description": "為沒有自訂頭像的使用者顯示 Gravatar 圖片。使用其電子郵件地址的 SHA-256 雜湊值。",
     "toast_failed": "更新設定失敗"
   },
   "github": {

@@ -1411,6 +1411,10 @@
     "deleting": "Excluindo..."
   },
   "labs": {
+    "experiments_title": "Experimentos",
+    "experiments_description": "Experimente novos recursos antes que fiquem disponíveis para todos. Estas configurações são experimentais e podem mudar.",
+    "gravatar_title": "Suporte ao Gravatar",
+    "gravatar_description": "Mostra imagens do Gravatar para usuários sem avatar personalizado. Usa o hash SHA-256 do endereço de e-mail deles.",
     "toast_failed": "Falha ao atualizar a configuração"
   },
   "github": {
