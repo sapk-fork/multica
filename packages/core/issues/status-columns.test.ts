@@ -85,6 +85,9 @@ describe("orderStatusesForList", () => {
       "awaiting_decision",
       "done",
       "shipped",
+      // Fork note: "archived" (M-11) is an always-present closed-side
+      // built-in, so the catalog places it even when the fixture omits it.
+      "archived",
       "cancelled",
       "duplicate",
     ]);
@@ -98,6 +101,7 @@ describe("orderStatusesForList", () => {
       "backlog",
       "done",
       "shipped",
+      "archived",
       "cancelled",
       "duplicate",
     ]);
