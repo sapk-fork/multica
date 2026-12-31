@@ -43,6 +43,14 @@
     "unsubscribe_archive": "取消訂閱並歸檔",
     "mark_done_archive": "標為完成並封存"
   },
+  "sort": {
+    "sort_by": "排序方式",
+    "date": "日期",
+    "priority": "優先級",
+    "unread": "未讀優先",
+    "asc": "升序",
+    "desc": "降序"
+  },
   "list": {
     "loading_selection": "正在載入通知…",
     "empty": "暫無通知",

@@ -45,6 +45,14 @@
     "unsubscribe_archive": "Darse de baja y archivar",
     "mark_done_archive": "Marcar como completado y archivar"
   },
+  "sort": {
+    "sort_by": "Ordenar por",
+    "date": "Fecha",
+    "priority": "Prioridad",
+    "unread": "No leídos primero",
+    "asc": "Ascendente",
+    "desc": "Descendente"
+  },
   "list": {
     "loading_selection": "Cargando notificación…",
     "empty": "No hay notificaciones",
