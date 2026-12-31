@@ -271,8 +271,12 @@ describe("StatusPicker on an issue outside any project (MUL-8121)", () => {
     updated_at: "",
   };
 
+  // Fork note: read the label element, not the whole row. Parked statuses
+  // (Backlog) append a "No auto-run" picker hint to the row text.
   function rows(): (string | undefined)[] {
-    return Array.from(document.querySelectorAll("button[data-picker-item]")).map((el) => el.textContent?.trim());
+    return Array.from(document.querySelectorAll("button[data-picker-item]")).map(
+      (el) => el.querySelector("span.truncate")?.textContent?.trim(),
+    );
   }
 
   it("offers only the Default workflow's statuses, without a header or handoff hints", () => {
