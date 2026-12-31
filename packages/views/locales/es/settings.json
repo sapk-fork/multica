@@ -1411,6 +1411,10 @@
     "deleting": "Eliminando..."
   },
   "labs": {
+    "experiments_title": "Experimentos",
+    "experiments_description": "Prueba nuevas funciones antes de que estén disponibles para todos. Estos ajustes son experimentales y pueden cambiar.",
+    "gravatar_title": "Compatibilidad con Gravatar",
+    "gravatar_description": "Muestra imágenes de Gravatar para los usuarios sin avatar personalizado. Usa el hash SHA-256 de su dirección de correo electrónico.",
     "toast_failed": "Error al actualizar la configuración"
   },
   "github": {
