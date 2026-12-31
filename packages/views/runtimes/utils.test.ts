@@ -527,25 +527,21 @@ describe("estimateCost", () => {
       { model: "gemini-2.5-pro", input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 1.5 },
       { model: "gemini-2.5-flash", input: 0.3, output: 2.5, cacheRead: 0.03, cacheWrite: 0.3 },
       { model: "gemini-2.5-flash-lite", input: 0.1, output: 0.4, cacheRead: 0.01, cacheWrite: 0.1 },
+      { model: "gemini-robotics-er-2-preview", input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1 },
+      { model: "gemini-robotics-er-2-streaming-preview", input: 1, output: 5, cacheRead: 0, cacheWrite: 0 },
+      { model: "gemini-3.8-flash-tts", input: 0.5, output: 9, cacheRead: 0, cacheWrite: 0 },
+      { model: "gemini-3.8-flash-lite-tts", input: 0.5, output: 6, cacheRead: 0, cacheWrite: 0 },
       { model: "gemini-3.1-flash-tts-preview", input: 1, output: 20, cacheRead: 1, cacheWrite: 1 },
       { model: "gemini-2.5-flash-preview-tts", input: 0.5, output: 10, cacheRead: 0.5, cacheWrite: 0.5 },
       { model: "gemini-2.5-pro-preview-tts", input: 1, output: 20, cacheRead: 1, cacheWrite: 1 },
+      { model: "gemini-3.5-transcribe", input: 2, output: 12, cacheRead: 0, cacheWrite: 0 },
+      { model: "gemini-3.5-transcribe-live", input: 3.5, output: 21, cacheRead: 0, cacheWrite: 0 },
       { model: "gemini-3.5-live-translate-preview", input: 3.5, output: 21, cacheRead: 3.5, cacheWrite: 3.5 },
     ];
     // Fork note (models.dev snapshot): google prices the 3.5-3.8 Flash family
     // and gemini-2.5-pro at $1.5 / $7.5, and lists the TTS / live rows without
-    // a cache rate, so the generator bills cached tokens at input. The
-    // robotics, 3.8 TTS and transcribe SKUs are absent, so they stay unpriced.
-    for (const model of [
-      "gemini-robotics-er-2-preview",
-      "gemini-robotics-er-2-streaming-preview",
-      "gemini-3.8-flash-tts",
-      "gemini-3.8-flash-lite-tts",
-      "gemini-3.5-transcribe",
-      "gemini-3.5-transcribe-live",
-    ]) {
-      expect(isModelPriced(model, "antigravity"), model).toBe(false);
-    }
+    // a cache rate, so the generator bills cached tokens at input. SKUs
+    // models.dev lacks keep upstream's rates via the upstream fallback.
     for (const c of cases) {
       for (const model of [c.model, `google/${c.model}`, `custom:google/${c.model}[1m]`]) {
         const row = {
@@ -1096,11 +1092,13 @@ describe("estimateCost", () => {
 
   it("prices documented Flash aliases at the snapshot's DeepSeek rates", () => {
     // Fork note (models.dev snapshot): deepseek prices the Flash aliases at
-    // $0.15 / $0.60 / $0.003; deepseek-v4.1-flash only appears under the
-    // opencode aggregators ($0.12 / $0.48), and the 1017 snapshot is absent.
+    // $0.15 / $0.60 / $0.003 and deepseek-v4.1-flash only appears under the
+    // opencode aggregators ($0.12 / $0.48). models.dev lacks the 1017
+    // snapshot, so it keeps upstream's peak rate via the upstream fallback.
     const flash = { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0.15 };
     const v41 = { input: 0.12, output: 0.48, cacheRead: 0.0024, cacheWrite: 0.12 };
     const legacy = { input: 0.14, output: 0.28, cacheRead: 0.0028, cacheWrite: 0.14 };
+    const peak = { input: 0.30, output: 1.20, cacheRead: 0.006, cacheWrite: 0.30 };
     for (const [model, want] of [
       ["deepseek-flash", flash],
       ["deepseek/deepseek-flash", flash],
@@ -1112,6 +1110,8 @@ describe("estimateCost", () => {
       ["deepseek-reasoner", legacy],
       ["deepseek-v4.1-flash", v41],
       ["deepseek/deepseek-v4.1-flash", v41],
+      ["deepseek/deepseek-v4.1-flash-1017", peak],
+      ["deepseek-v4.1-flash-1017", peak],
     ] as const) {
       const usage = {
         ...zeroUsage,
@@ -1123,9 +1123,6 @@ describe("estimateCost", () => {
       };
       expect(estimateCostBreakdown(usage), model).toEqual(want);
       expect(collectUnmappedModels([usage]), model).toEqual([]);
-    }
-    for (const model of ["deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017"]) {
-      expect(isModelPriced(model), model).toBe(false);
     }
   });
 
@@ -1211,8 +1208,10 @@ describe("estimateCost", () => {
     const m31Flash = { input: 0.15, output: 0.60, cacheRead: 0.015, cacheWrite: 0.15 };
     // Fork note (models.dev snapshot): the bare minimax-m2.7 row comes from
     // opencode, which lists no cache-write rate (the generator falls back to
-    // input), and minimax-m2.7-highspeed is absent from the allowed providers.
+    // input). minimax-m2.7-highspeed is absent from the allowed providers, so
+    // it keeps upstream's rate via the upstream fallback.
     const m27 = { input: 0.30, output: 1.20, cacheRead: 0.06, cacheWrite: 0.30 };
+    const m27Highspeed = { input: 0.60, output: 2.40, cacheRead: 0.06, cacheWrite: 0.375 };
     for (const [model, want] of [
       ["MiniMax-M4", m4],
       ["minimax/MiniMax-M4[1m]", m4],
@@ -1225,13 +1224,12 @@ describe("estimateCost", () => {
       ["codebuddy/minimax-m3.1-flash", m31Flash],
       ["minimax-m2.7", m27],
       ["MiniMax-M2.7", m27],
+      ["minimax-m2.7-highspeed", m27Highspeed],
+      ["MiniMax-M2.7-highspeed", m27Highspeed],
     ] as const) {
       const usage = { ...zeroUsage, model, ...tokens };
       expect(estimateCostBreakdown(usage), model).toEqual(want);
       expect(collectUnmappedModels([usage]), model).toEqual([]);
-    }
-    for (const model of ["minimax-m2.7-highspeed", "MiniMax-M2.7-highspeed"]) {
-      expect(isModelPriced(model), model).toBe(false);
     }
   });
 
@@ -1668,10 +1666,28 @@ describe("isModelPriced", () => {
     expect(isModelPriced("claude-fable-5-2")).toBe(true);
     expect(isModelPriced("claude-sonnet-4-6")).toBe(true);
     expect(isModelPriced("gpt-5-codex")).toBe(true);
-    // Fork note (models.dev snapshot): openai no longer lists gpt-5-mini or o3.
-    expect(isModelPriced("gpt-5-mini")).toBe(false);
-    expect(isModelPriced("o3")).toBe(false);
+    expect(isModelPriced("gpt-5-mini")).toBe(true);
+    expect(isModelPriced("o3")).toBe(true);
     expect(isModelPriced("totally-made-up-model")).toBe(false);
+  });
+
+  it("keeps upstream-only models priced via the upstream fallback", () => {
+    // Fork rule: coverage is a superset of upstream's table. models.dev does
+    // not list these, so their upstream rates must survive every snapshot.
+    for (const [model, want] of [
+      ["o3", { input: 2, output: 8, cacheRead: 0.5, cacheWrite: 2 }],
+      ["gpt-5-mini", { input: 0.25, output: 2, cacheRead: 0.025, cacheWrite: 0.25 }],
+      ["gemini-3.5-transcribe", { input: 2, output: 12, cacheRead: 0, cacheWrite: 0 }],
+    ] as const) {
+      const usage = {
+        ...zeroUsage, model,
+        input_tokens: 1_000_000, output_tokens: 1_000_000,
+        cache_read_tokens: 1_000_000, cache_write_tokens: 1_000_000,
+      };
+      expect(isModelPriced(model), model).toBe(true);
+      expect(estimateCost(usage), model).toBeGreaterThan(0);
+      expect(estimateCostBreakdown(usage), model).toEqual(want);
+    }
   });
 
   it("recognises dotted Anthropic IDs as the same SKU as their dashed canonical form", () => {
