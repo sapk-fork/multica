@@ -6177,7 +6177,7 @@ func (s *TaskService) failTaskWithTransition(ctx context.Context, taskID pgtype.
 		if parent, perr := s.Queries.GetAgentTask(ctx, taskID); perr != nil {
 			slog.Warn("fail task auto-retry: load parent failed",
 				"task_id", util.UUIDToString(taskID), "error", perr)
-		} else if retryEligible(failureReason, parent) {
+		} else if retryEligible(failureReason, parent) && sessionLimitRetrySafe(failureReason, parent, errMsg) {
 			wantRetry = true
 			// Persist the reason-aware effective budget into the child so the
 			// retry chain self-describes (e.g. provider_network → max_attempts=3),
@@ -6821,6 +6821,21 @@ func retryEligible(failureReason string, t db.AgentTaskQueue) bool {
 		!IsTriageTask(t) &&
 		!IsProjectKickoffTask(t) &&
 		(t.IssueID.Valid || t.ChatSessionID.Valid || t.DocID.Valid || isSourceContextQuickCreateTask(t))
+}
+
+// sessionLimitRetrySafe reports whether FailTask may create the retry child
+// in its transaction. The runtime hold is placed after that transaction, so
+// for session_limit this mirrors HoldRuntimeIfSessionLimit's precondition: a
+// retry is only safe when a bounded hold will be placed, otherwise it is
+// claimed at once and hot-loops. Every other reason is unaffected.
+//
+// fork(M-30): staging-only, see the session_limit rule in taskfailure.
+func sessionLimitRetrySafe(failureReason string, t db.AgentTaskQueue, errMsg string) bool {
+	if failureReason != string(taskfailure.ReasonSessionLimit) {
+		return true
+	}
+	_, ok := ParseSessionLimitResetTime(errMsg)
+	return ok && t.RuntimeID.Valid
 }
 
 func isSourceContextQuickCreateTask(task db.AgentTaskQueue) bool {
