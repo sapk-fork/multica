@@ -12,6 +12,11 @@
 //   node scripts/generate-pricing.mjs                # live fetch
 //   MODELS_DEV_PATH=/path/to/api.json node scripts/generate-pricing.mjs
 //
+// Keys models.dev lacks are filled from upstream's hand-maintained table
+// (scripts/upstream-pricing-fallback.json); after rebasing onto a new
+// upstream base, refresh it first with
+//   node scripts/sync-upstream-pricing-fallback.mjs <upstream-ref>
+//
 // Re-run whenever upstream prices change. The output file is checked in
 // so production builds don't depend on `models.dev` being reachable.
 
@@ -25,6 +30,7 @@ const OUTPUT_PATH = resolve(
   REPO_ROOT,
   "packages/views/runtimes/pricing.generated.ts",
 );
+const FALLBACK_PATH = resolve(__dirname, "upstream-pricing-fallback.json");
 
 // LLM providers (as keyed in models.dev) whose models Multica runtimes
 // surface in usage data. Add a provider here only if a Multica runtime
@@ -70,96 +76,12 @@ async function loadModelsDev() {
   let pricedCount = 0;
   let skippedNoCost = 0;
 
-  // Models not in models.dev but used by Multica runtimes — maintained manually.
-  // Source: cursor.com/docs/models-and-pricing (Cursor does not publish a
-  // cache-write rate, so cacheWrite stays 0 to avoid inventing spend).
-  // Cursor model ids are unprefixed generic names (`auto`, `composer-*`) that
-  // collide with other providers. They are keyed as `cursor/<model>` so that
-  // provider-qualified lookup resolves them only for Cursor runtimes. The
-  // bare `cursor` key equals the provider name itself, so it stays unqualified.
-  //
-  // A few models.dev rows disagree with the rates Multica's tests and dashboards
-  // are pinned to, or are missing entirely; seed them here so the generated
-  // snapshot stays consistent with the maintained catalog.
+  // Manual overrides, applied before models.dev: a few models.dev rows
+  // disagree with the rates Multica's tests and dashboards are pinned to, or
+  // are missing entirely; seed them here so the generated snapshot stays
+  // consistent with the maintained catalog. Runtime-routed keys (`cursor/*`,
+  // `antigravity/*`, `kimi/*`) come from the upstream fallback below.
   const extraEntries = [
-    // Runtime-routed keys mirrored from upstream's hand-maintained table
-    // (multica-ai/multica 264c011402, packages/views/runtimes/utils.ts).
-    // models.dev has no provider for these routes, so they can only come
-    // from here. Cursor: cursor.com/docs/models-and-pricing; Antigravity
-    // GPT-OSS: Vertex AI list rate; Kimi Code: platform.kimi.ai pricing.
-    { key: "cursor/auto",                    input: 1.25, output: 6, cache_read: 0.25, cache_write: 0 },
-    { key: "cursor/composer-2.5-fast",       input: 3, output: 15, cache_read: 0.5, cache_write: 0 },
-    { key: "cursor/composer-2.5",            input: 0.5, output: 2.5, cache_read: 0.2, cache_write: 0 },
-    { key: "cursor/composer-2-fast",         input: 1.5, output: 7.5, cache_read: 0.35, cache_write: 0 },
-    { key: "cursor/composer-2",              input: 0.5, output: 2.5, cache_read: 0.2, cache_write: 0 },
-    { key: "cursor/composer-1.5",            input: 3.5, output: 17.5, cache_read: 0.35, cache_write: 0 },
-    { key: "cursor/composer-1",              input: 1.25, output: 10, cache_read: 0.125, cache_write: 0 },
-    { key: "cursor/grok-4.7",                input: 2, output: 6, cache_read: 0.5, cache_write: 0 },
-    { key: "cursor/grok-4.7-fast",           input: 4, output: 12, cache_read: 1, cache_write: 0 },
-    { key: "cursor/grok-4.6",                input: 2, output: 6, cache_read: 0.5, cache_write: 0 },
-    { key: "cursor/grok-4.6-fast",           input: 4, output: 12, cache_read: 1, cache_write: 0 },
-    { key: "cursor/grok-4.5",                input: 2, output: 6, cache_read: 0.5, cache_write: 0 },
-    { key: "cursor/grok-4.5-fast",           input: 4, output: 18, cache_read: 1, cache_write: 0 },
-    { key: "cursor/claude-opus-5-6",         input: 4, output: 20, cache_read: 0.2, cache_write: 5 },
-    { key: "cursor/claude-opus-5-5",         input: 4, output: 20, cache_read: 0.2, cache_write: 5 },
-    { key: "cursor/claude-opus-5-5-fast",    input: 8, output: 40, cache_read: 0.4, cache_write: 10 },
-    { key: "cursor/claude-opus-5",           input: 5, output: 25, cache_read: 0.5, cache_write: 6.25 },
-    { key: "cursor/claude-opus-5-fast",      input: 10, output: 50, cache_read: 1, cache_write: 12.5 },
-    { key: "cursor/claude-opus-4-8",         input: 5, output: 25, cache_read: 0.5, cache_write: 6.25 },
-    { key: "cursor/claude-opus-4-8-fast",    input: 10, output: 50, cache_read: 1, cache_write: 12.5 },
-    { key: "cursor/claude-opus-4-7",         input: 5, output: 25, cache_read: 0.5, cache_write: 6.25 },
-    { key: "cursor/claude-opus-4-7-fast",    input: 30, output: 150, cache_read: 3, cache_write: 37.5 },
-    { key: "cursor/claude-4.6-opus",         input: 5, output: 25, cache_read: 0.5, cache_write: 6.25 },
-    { key: "cursor/claude-4.5-opus",         input: 5, output: 25, cache_read: 0.5, cache_write: 6.25 },
-    { key: "cursor/claude-fable-5-2",        input: 8, output: 40, cache_read: 0.2, cache_write: 10 },
-    { key: "cursor/claude-fable-5-1",        input: 10, output: 50, cache_read: 0.25, cache_write: 12.5 },
-    { key: "cursor/claude-fable-5",          input: 10, output: 50, cache_read: 1, cache_write: 12.5 },
-    { key: "cursor/claude-sonnet-5-6",       input: 2, output: 10, cache_read: 0.1, cache_write: 2.5 },
-    { key: "cursor/claude-sonnet-5-5",       input: 2, output: 10, cache_read: 0.1, cache_write: 2.5 },
-    { key: "cursor/claude-sonnet-5",         input: 2, output: 10, cache_read: 0.2, cache_write: 2.5 },
-    { key: "cursor/claude-4.6-sonnet",       input: 3, output: 15, cache_read: 0.3, cache_write: 3.75 },
-    { key: "cursor/claude-4.5-sonnet",       input: 3, output: 15, cache_read: 0.3, cache_write: 3.75 },
-    { key: "cursor/claude-4-sonnet",         input: 3, output: 15, cache_read: 0.3, cache_write: 3.75 },
-    { key: "cursor/claude-haiku-5-5",        input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.125 },
-    { key: "cursor/gpt-5.6-sol",             input: 5, output: 30, cache_read: 0.5, cache_write: 6.25 },
-    { key: "cursor/gpt-5.6-sol-fast",        input: 10, output: 60, cache_read: 1, cache_write: 12.5 },
-    { key: "cursor/gpt-5.6-terra",           input: 2, output: 12, cache_read: 0.2, cache_write: 2.5 },
-    { key: "cursor/gpt-5.6-terra-fast",      input: 4, output: 24, cache_read: 0.4, cache_write: 5 },
-    { key: "cursor/gpt-5.6-luna",            input: 0.2, output: 1.2, cache_read: 0.02, cache_write: 0.25 },
-    { key: "cursor/gpt-5.6-luna-fast",       input: 0.4, output: 2.4, cache_read: 0.04, cache_write: 0.5 },
-    { key: "cursor/gpt-5.5",                 input: 5, output: 30, cache_read: 0.5, cache_write: 0 },
-    { key: "cursor/gpt-5.5-fast",            input: 12.5, output: 75, cache_read: 1.25, cache_write: 0 },
-    { key: "cursor/gpt-5.4",                 input: 2.5, output: 15, cache_read: 0.25, cache_write: 0 },
-    { key: "cursor/gpt-5.4-fast",            input: 5, output: 30, cache_read: 0.5, cache_write: 0 },
-    { key: "cursor/gpt-5.4-mini",            input: 0.75, output: 4.5, cache_read: 0.075, cache_write: 0 },
-    { key: "cursor/gpt-5.4-nano",            input: 0.2, output: 1.25, cache_read: 0.02, cache_write: 0 },
-    { key: "cursor/gpt-5.3-codex",           input: 1.75, output: 14, cache_read: 0.175, cache_write: 0 },
-    { key: "cursor/gpt-5.3-codex-fast",      input: 3.5, output: 28, cache_read: 0.35, cache_write: 0 },
-    { key: "cursor/gpt-5.2",                 input: 1.75, output: 14, cache_read: 0.175, cache_write: 0 },
-    { key: "cursor/gpt-5.2-fast",            input: 3.5, output: 28, cache_read: 0.35, cache_write: 0 },
-    { key: "cursor/gpt-5.1",                 input: 1.25, output: 10, cache_read: 0.125, cache_write: 0 },
-    { key: "cursor/gpt-5",                   input: 1.25, output: 10, cache_read: 0.125, cache_write: 0 },
-    { key: "cursor/gpt-5-fast",              input: 2.5, output: 20, cache_read: 0.25, cache_write: 0 },
-    { key: "cursor/gpt-5-mini",              input: 0.25, output: 2, cache_read: 0.025, cache_write: 0 },
-    { key: "cursor/gemini-4-argon",          input: 2, output: 10, cache_read: 0.1, cache_write: 0 },
-    { key: "cursor/gemini-4-carbon",         input: 4, output: 20, cache_read: 0.2, cache_write: 0 },
-    { key: "cursor/gemini-4-hydrogen",       input: 1.5, output: 7.5, cache_read: 0.075, cache_write: 0 },
-    { key: "cursor/gemini-3.8-flash",        input: 0.75, output: 3.75, cache_read: 0.075, cache_write: 0 },
-    { key: "cursor/gemini-3.7-flash",        input: 0.75, output: 3.75, cache_read: 0.075, cache_write: 0 },
-    { key: "cursor/gemini-3.6-flash",        input: 1.5, output: 7.5, cache_read: 0.15, cache_write: 0 },
-    { key: "cursor/gemini-3.5-flash",        input: 1.5, output: 9, cache_read: 0.15, cache_write: 0 },
-    { key: "cursor/gemini-3.1-pro",          input: 2, output: 12, cache_read: 0.2, cache_write: 0 },
-    { key: "cursor/gemini-3-flash",          input: 0.5, output: 3, cache_read: 0.05, cache_write: 0 },
-    { key: "cursor/kimi-k3",                 input: 3, output: 15, cache_read: 0.3, cache_write: 0 },
-    { key: "cursor/kimi-k2.7-code",          input: 0.95, output: 4, cache_read: 0.19, cache_write: 0 },
-    { key: "cursor/glm-5.2",                 input: 1.4, output: 4.4, cache_read: 0.26, cache_write: 0 },
-    { key: "cursor/deepseek-v41-flash-1017", input: 0.3, output: 1.2, cache_read: 0.006, cache_write: 0 },
-    { key: "cursor/muse-wonder-1.0",         input: 4, output: 20, cache_read: 0.2, cache_write: 0 },
-    { key: "cursor/muse-spark-1.3",          input: 1.25, output: 4.25, cache_read: 0.15, cache_write: 0 },
-    { key: "cursor",                         input: 3, output: 15, cache_read: 0.5, cache_write: 0 },
-    { key: "antigravity/gpt-oss-120b",       input: 0.09, output: 0.36, cache_read: 0.09, cache_write: 0.09 },
-    { key: "kimi/k3",                        input: 3.0, output: 15.0, cache_read: 0.30, cache_write: 3.0 },
-    { key: "kimi/k3.1-pro",                  input: 2.0, output: 10.0, cache_read: 0.20, cache_write: 2.0 },
     // OpenAI Codex CLI default; models.dev currently prices this lower than
     // the published $1.25 / $10 tier the dashboard tests are pinned to.
     { key: "gpt-5-codex",           input: 1.25, output: 10,   cache_read: 0.125, cache_write: 1.25 },
@@ -213,6 +135,20 @@ async function loadModelsDev() {
     }
   }
 
+  // Upstream fallback: every key in upstream's hand-maintained table
+  // (scripts/upstream-pricing-fallback.json, refreshed by
+  // sync-upstream-pricing-fallback.mjs) that neither the overrides nor
+  // models.dev produced. These rows only fill gaps — never override a rate —
+  // so the snapshot always prices at least what upstream prices.
+  const fallback = JSON.parse(readFileSync(FALLBACK_PATH, "utf8"));
+  let fallbackCount = 0;
+  for (const [key, r] of Object.entries(fallback.rows)) {
+    if (rows.has(key)) continue;
+    rows.set(key, { ...r, upstream: true });
+    pricedCount++;
+    fallbackCount++;
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   const lines = [
     "// AUTO-GENERATED — do not edit by hand.",
@@ -240,6 +176,12 @@ async function loadModelsDev() {
   // redundancy check and the final emit in one pass.
   const effective = new Map();
   for (const [key, c] of rows) {
+    // Upstream rows are already curated in the resolver's shape; emit them
+    // verbatim (e.g. MiniMax bills cache writes below the input rate).
+    if (c.upstream) {
+      effective.set(key, { input: c.input, output: c.output, cacheRead: c.cacheRead, cacheWrite: c.cacheWrite });
+      continue;
+    }
     // Clamp cacheRead to input so estimateCacheSavings never goes negative.
     // models.dev has a few upstream-quirky rows (e.g. gpt-3.5-turbo) where
     // cache_read > input, which would make "money saved by the cache" a
@@ -310,6 +252,7 @@ async function loadModelsDev() {
   console.log(`  Providers included: ${ALLOWED_PROVIDERS.length - skippedProviders.length}`);
   console.log(`  Models with pricing: ${pricedCount}`);
   console.log(`  Models skipped (no cost data): ${skippedNoCost}`);
+  console.log(`  Upstream fallback rows (${fallback.source.commit.slice(0, 10)}): ${fallbackCount}`);
   console.log(`  Resolver-equivalent duplicates skipped: ${skippedRedundant}`);
 })().catch((err) => {
   console.error(err);
