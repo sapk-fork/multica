@@ -19,7 +19,9 @@ func TestProjectStatusKeySetsFallBackToBuiltInKeys(t *testing.T) {
 	})
 
 	got := h.projectStatusKeySets(context.Background(), parseUUID(testWorkspaceID))
-	if want := []string{issuestatus.Done, issuestatus.Cancelled}; !slices.Equal(got.terminal, want) {
+	// fork(M-11): the built-in fallback also carries the archived terminal
+	// status; upstream expects only done and cancelled.
+	if want := []string{issuestatus.Done, issuestatus.Cancelled, issuestatus.Archived}; !slices.Equal(got.terminal, want) {
 		t.Fatalf("terminal keys = %v, want built-in fallback %v", got.terminal, want)
 	}
 	if want := []string{issuestatus.Done}; !slices.Equal(got.completed, want) {
