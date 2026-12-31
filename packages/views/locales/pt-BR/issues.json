@@ -186,7 +186,8 @@
     "in_review": "Em revisão",
     "done": "Concluída",
     "blocked": "Bloqueada",
-    "cancelled": "Cancelada"
+    "cancelled": "Cancelada",
+    "archived": "Arquivada"
   },
   "status_category": {
     "unstarted": "Não iniciada",

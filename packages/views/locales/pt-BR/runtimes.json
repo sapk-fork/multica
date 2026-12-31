@@ -181,6 +181,14 @@
     "long_offline": {
       "label": "Offline há muito tempo",
       "description": "Desconectado há mais de 6 dias. Se esta máquina não voltar a ficar online, vincule os agentes a outro runtime ou exclua este runtime."
+    },
+    "on_hold": {
+      "label": "Em espera",
+      "resumes_in": "Retoma {{time}}",
+      "tooltip": "Este runtime está pausado — as tarefas ficam na fila e serão retomadas automaticamente.",
+      "resume_button": "Retomar",
+      "resume_toast": "Runtime retomado",
+      "resume_failed": "Falha ao retomar o runtime"
     }
   },
   "detail": {
