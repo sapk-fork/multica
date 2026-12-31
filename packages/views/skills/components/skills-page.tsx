@@ -454,7 +454,7 @@ export default function SkillsPage() {
         cell: (row) => <span className="tabular-nums">{timeAgo(row.skill.created_at)}</span>,
       },
     ],
-    [t, timeAgo],
+    [t, timeAgo, gravatarEnabled],
   );
 
   const sort: CollectionSort = {

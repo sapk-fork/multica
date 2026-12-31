@@ -16,11 +16,7 @@ import { useFeatureEnabled } from "../config";
 import { PLUGINS_V1_FLAG } from "../feature-flags";
 import { pluginInstallationsOptions } from "../plugins";
 import { resolveAvatarUrl } from "../gravatar";
-import { deriveGravatarSettings } from "../gravatar/settings";
-// The hook module directly, matching `useWorkspaceId` above: the `paths`
-// barrel re-exports members that view tests routinely mock down to the one or
-// two they render, and this hook must not inherit those partial mocks.
-import { useCurrentWorkspace } from "../paths/hooks";
+import { useGravatarSettings } from "../gravatar/use-gravatar-settings";
 
 // Stable empties for the still-loading directory queries. A fresh `= []`
 // default allocates a new array on every render while `data` is undefined,
@@ -100,7 +96,7 @@ export function buildActorNameResolver(directories: {
 
 export function useActorName() {
   const wsId = useWorkspaceId();
-  const gravatarEnabled = deriveGravatarSettings(useCurrentWorkspace()).enabled;
+  const gravatarEnabled = useGravatarSettings().enabled;
   const { data: memberData, isLoading: memberLoading } = useQuery(memberListOptions(wsId));
   const { data: agentData, isLoading: agentLoading } = useQuery(agentListOptions(wsId));
   const { data: agentNameData } = useQuery(agentNameListOptions(wsId));

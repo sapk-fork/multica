@@ -35,6 +35,10 @@ vi.mock("@multica/core/auth", () => {
   };
 });
 vi.mock("@multica/core/workspace/avatar-url", () => ({ resolvePublicFileUrl: () => undefined }));
+// The menu renders without a QueryClient; the opt-in reads the workspace list.
+vi.mock("@multica/core/gravatar/use-gravatar-settings", () => ({
+  useGravatarSettings: () => ({ enabled: false }),
+}));
 vi.mock("@multica/ui/components/common/tooltip-hint", () => ({
   TooltipHint: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
