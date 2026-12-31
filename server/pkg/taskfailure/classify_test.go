@@ -86,8 +86,8 @@ func TestClassifyRules(t *testing.T) {
 		{"usage limit", "Account exceeded the daily usage limit", ReasonAgentProviderQuotaLimit},
 		{"hit your limit ascii", "you've hit your limit; upgrade to continue", ReasonAgentProviderQuotaLimit},
 		{"hit your limit curly", "you\u2019ve hit your limit", ReasonAgentProviderQuotaLimit},
-		{"session limit ascii", "You've hit your session limit \u00b7 resets 2pm (UTC)", ReasonAgentProviderQuotaLimit},
-		{"session limit curly", "You\u2019ve hit your session limit \u00b7 resets 2pm (UTC)", ReasonAgentProviderQuotaLimit},
+		{"session limit ascii", "You've hit your session limit \u00b7 resets 2pm (UTC)", ReasonSessionLimit},      // fork(M-30): a session limit with a reset time holds the runtime; upstream expects ReasonAgentProviderQuotaLimit.
+		{"session limit curly", "You\u2019ve hit your session limit \u00b7 resets 2pm (UTC)", ReasonSessionLimit}, // fork(M-30): a session limit with a reset time holds the runtime; upstream expects ReasonAgentProviderQuotaLimit.
 		{"weekly limit", "You've hit your weekly limit \u00b7 resets Nov 3, 9am (UTC)", ReasonAgentProviderQuotaLimit},
 		{"credits", "Your account has 0 credits remaining", ReasonAgentProviderQuotaLimit},
 		{"quota", "quota exceeded for project foo", ReasonAgentProviderQuotaLimit},
@@ -994,7 +994,7 @@ func TestClassifyClaudeLoginExpiryIsAuth(t *testing.T) {
 		{"context_length_exceeded before expiry", "API Error: context_length_exceeded\n" + expiry, ReasonAgentContextOverflow},
 		{"genuine prompt overflow", "prompt is too long: 210000 tokens > 200000 maximum", ReasonAgentContextOverflow},
 		{"genuine token limit", "Hit the token limit for this conversation", ReasonAgentContextOverflow},
-		{"subscription session limit stays quota", "You've hit your session limit \u00b7 resets 2pm (UTC)", ReasonAgentProviderQuotaLimit},
+		{"subscription session limit stays quota", "You've hit your session limit \u00b7 resets 2pm (UTC)", ReasonSessionLimit}, // fork(M-30): a session limit with a reset time holds the runtime; upstream expects ReasonAgentProviderQuotaLimit.
 		{"time limit without renewal wording", "the session time limit was reached", ReasonAgentUnknown},
 	}
 	for _, tc := range cases {
@@ -1056,12 +1056,25 @@ func TestClaudeSubscriptionLimits(t *testing.T) {
 		"You've hit your weekly limit",
 		"claude exited with error: exit status 1\nYou've hit your 5-hour limit",
 	} {
-		if got := Classify(raw); got != ReasonAgentProviderQuotaLimit {
-			t.Errorf("Classify(%q) = %q, want %q", raw, got, ReasonAgentProviderQuotaLimit)
+		// fork(M-30): the session limit with a reset time classifies as
+		// ReasonSessionLimit (it holds the runtime), so a catchall reported by
+		// an older daemon is kept as reported. Upstream expects
+		// ReasonAgentProviderQuotaLimit for both.
+		forkSessionLimit := raw == "You've hit your session limit · resets 2pm (UTC)"
+		wantClassify := ReasonAgentProviderQuotaLimit
+		if forkSessionLimit {
+			wantClassify = ReasonSessionLimit
+		}
+		if got := Classify(raw); got != wantClassify {
+			t.Errorf("Classify(%q) = %q, want %q", raw, got, wantClassify)
 		}
 		for _, reason := range []string{string(ReasonAgentUnknown), string(ReasonAgentProcessFailure), "agent_error"} {
-			if got := NormalizeDaemonReason(reason, raw); got != ReasonAgentProviderQuotaLimit {
-				t.Errorf("NormalizeDaemonReason(%q, %q) = %q, want %q", reason, raw, got, ReasonAgentProviderQuotaLimit)
+			want := ReasonAgentProviderQuotaLimit
+			if forkSessionLimit {
+				want = Reason(reason)
+			}
+			if got := NormalizeDaemonReason(reason, raw); got != want {
+				t.Errorf("NormalizeDaemonReason(%q, %q) = %q, want %q", reason, raw, got, want)
 			}
 		}
 	}
